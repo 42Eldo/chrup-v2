@@ -502,7 +502,7 @@ private fun StatsOverviewView(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    ChipBagChart(
+                    HybridChipBagCard(
                         slices = slices,
                         modifier = Modifier.width(106.dp).height(142.dp)
                     )

@@ -135,24 +135,42 @@ object StatsCalculator {
         val wholeCount = entries.count { !it.isHalfPack }
         val halfCount = entries.count { it.isHalfPack }
 
-        val flavorRanking = entries
-            .groupBy { it.flavorId }
-            .mapNotNull { (fId, list) ->
-                val fl = flavorMap[fId] ?: return@mapNotNull null
-                val g = list.sumOf { it.effectiveGrams }
-                val p = list.sumOf { it.packsCount.toDouble() }.toFloat()
-                FlavorStatItem(
-                    flavor = fl,
-                    grams = g,
-                    packs = p,
-                    count = list.size,
-                    shareByGrams = if (totalGrams > 0) g.toFloat() / totalGrams else 0f,
-                    shareByPacks = if (totalPacks > 0f) p / totalPacks else 0f
-                )
-            }
-            .sortedByDescending { it.grams }
+        val flavorRaw = flavors.mapNotNull { flavor ->
+                    val list = entriesByFlavor[flavor.id].orEmpty()
+                    if (list.isEmpty()) null
+                    else Triple(flavor, list.sumOf { it.grams }, list.sumOf { it.packs.toDouble() }.toFloat())
+                }
+                val gramShares = largestRemainderShares(flavorRaw.map { it.second.toDouble() }, totalGrams.toDouble())
+                val packShares = largestRemainderShares(flavorRaw.map { it.third.toDouble() }, totalPacks.toDouble())
+                val flavorRanking = flavorRaw.mapIndexed { idx, (flavor, g, p) ->
+                    val count = entriesByFlavor[flavor.id].orEmpty().size
+                    FlavorStatItem(
+                        flavor = flavor,
+                        grams = g,
+                        packs = p,
+                        count = count,
+                        shareByGrams = gramShares.getOrElse(idx) { 0f },
+                        shareByPacks = packShares.getOrElse(idx) { 0f }
+                    )
+                }.sortedByDescending { it.grams }
 
-        val brandRanking = entries
+                val brandRaw = brands.mapNotNull { brand ->
+                    val list = entriesByBrand[brand.id].orEmpty()
+                    if (list.isEmpty()) null
+                    else Triple(brand, list.sumOf { it.grams }, list.sumOf { it.packs.toDouble() }.toFloat())
+                }
+                val brandGramShares = largestRemainderShares(brandRaw.map { it.second.toDouble() }, totalGrams.toDouble())
+                val brandRanking = brandRaw.mapIndexed { idx, (brand, g, p) ->
+                    val count = entriesByBrand[brand.id].orEmpty().size
+                    BrandStatItem(
+                        brand = brand,
+                        grams = g,
+                        packs = p,
+                        count = count,
+                        shareByGrams = brandGramShares.getOrElse(idx) { 0f }
+                    )
+                }.sortedByDescending { it.grams }
+                val _unused_brand_marker = entries
             .groupBy { it.brandId }
             .mapNotNull { (bId, list) ->
                 val br = brandMap[bId] ?: return@mapNotNull null
@@ -307,4 +325,21 @@ object StatsCalculator {
         5 -> "Maj"; 6 -> "Cze"; 7 -> "Lip"; 8 -> "Sie"
         9 -> "Wrz"; 10 -> "Paź"; 11 -> "Lis"; else -> "Gru"
     }
+}
+
+private fun largestRemainderShares(values: List<Double>, total: Double): List<Float> {
+    if (values.isEmpty() || total <= 0.0) return List(values.size) { 0f }
+    val exact = values.map { (it / total) * 100.0 }
+    val floors = exact.map { kotlin.math.floor(it).toInt() }
+    var remainder = 100 - floors.sum()
+    val order = exact.indices.sortedByDescending { exact[it] - floors[it] }
+    val result = floors.toMutableList()
+    var idx = 0
+    while (remainder > 0 && order.isNotEmpty()) {
+        val target = order[idx % order.size]
+        result[target] += 1
+        remainder -= 1
+        idx += 1
+    }
+    return result.map { it / 100f }
 }

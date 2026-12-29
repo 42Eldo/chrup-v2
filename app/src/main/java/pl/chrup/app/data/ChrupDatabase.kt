@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.withLock
 
 @Database(
     entities = [FlavorEntity::class, WeightEntity::class, BrandEntity::class, EntryEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class ChrupDatabase : RoomDatabase() {
@@ -21,14 +21,24 @@ abstract class ChrupDatabase : RoomDatabase() {
         private val seedMutex = Mutex()
 
         val defaultFlavors = listOf(
-            FlavorEntity(name = "Papryka", colorHex = "#FE4E4B", imageKey = "res_papryka"),
-            FlavorEntity(name = "Zielona cebulka", colorHex = "#36C36F", imageKey = "res_cebulka"),
-            FlavorEntity(name = "Solone", colorHex = "#FED001", imageKey = "res_solone"),
-            FlavorEntity(name = "Ser-cebula", colorHex = "#FB841B", imageKey = "res_ser"),
+            FlavorEntity(name = "Papryka", colorHex = "#FE5252", imageKey = "res_papryka"),
+            FlavorEntity(name = "Zielona cebulka", colorHex = "#2B9348", imageKey = "res_zielona_cebulka"),
+            FlavorEntity(name = "Solone", colorHex = "#FFC857", imageKey = "res_solone"),
+            FlavorEntity(name = "Ser-cebula", colorHex = "#FB841B", imageKey = "res_ser_cebula"),
+            FlavorEntity(name = "Ser", colorHex = "#F5A623", imageKey = "res_ser"),
             FlavorEntity(name = "Fromage", colorHex = "#40B9F5", imageKey = "res_fromage"),
             FlavorEntity(name = "Bekon", colorHex = "#FF6CB5", imageKey = "res_bekon"),
             FlavorEntity(name = "Chakalaka", colorHex = "#8B5EF2", imageKey = "res_chakalaka"),
-            FlavorEntity(name = "Popcorn", colorHex = "#FFEFC2", imageKey = "res_popcorn")
+            FlavorEntity(name = "Popcorn", colorHex = "#FFEFC2", imageKey = "res_popcorn"),
+            FlavorEntity(name = "BBQ", colorHex = "#D96B1A", imageKey = "res_bbq"),
+            FlavorEntity(name = "Chili & limonka", colorHex = "#7ED321", imageKey = "res_chili_limonka"),
+            FlavorEntity(name = "Czosnek", colorHex = "#B8C4F0", imageKey = "res_czosnek"),
+            FlavorEntity(name = "Ketchup", colorHex = "#E85D4A", imageKey = "res_ketchup"),
+            FlavorEntity(name = "Koperek", colorHex = "#4CD4C0", imageKey = "res_koperek"),
+            FlavorEntity(name = "Kurczak", colorHex = "#F4A261", imageKey = "res_kurczak"),
+            FlavorEntity(name = "Orzechowe", colorHex = "#D4A373", imageKey = "res_orzechowe"),
+            FlavorEntity(name = "Pizza", colorHex = "#6BA38A", imageKey = "res_pizza"),
+            FlavorEntity(name = "Sweet chili", colorHex = "#F28C8C", imageKey = "res_sweet_chili")
         )
 
         val defaultWeights = listOf(100, 130, 160, 200)
@@ -49,7 +59,9 @@ abstract class ChrupDatabase : RoomDatabase() {
                     context.applicationContext,
                     ChrupDatabase::class.java,
                     "chrup.db"
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2)
+                .fallbackToDestructiveMigrationOnDowngrade()
+                .build().also { INSTANCE = it }
             }
 
         suspend fun ensureSeeded(db: ChrupDatabase) {

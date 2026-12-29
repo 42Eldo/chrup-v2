@@ -31,14 +31,23 @@ data class PresetAsset(val key: String, val label: String, @DrawableRes val resI
 
 val BuiltInFlavorPresets = listOf(
     PresetAsset("res_papryka", "Papryka", R.drawable.flavor_papryka),
-    PresetAsset("res_cebulka", "Cebulka", R.drawable.flavor_cebulka),
+    PresetAsset("res_zielona_cebulka", "Zielona cebulka", R.drawable.flavor_zielona_cebulka),
     PresetAsset("res_solone", "Solone", R.drawable.flavor_solone),
-    PresetAsset("res_ser", "Ser-cebula", R.drawable.flavor_ser),
+    PresetAsset("res_ser_cebula", "Ser-cebula", R.drawable.flavor_ser_cebula),
+    PresetAsset("res_ser", "Ser", R.drawable.flavor_ser),
     PresetAsset("res_fromage", "Fromage", R.drawable.flavor_fromage),
     PresetAsset("res_bekon", "Bekon", R.drawable.flavor_bekon),
     PresetAsset("res_chakalaka", "Chakalaka", R.drawable.flavor_chakalaka),
     PresetAsset("res_popcorn", "Popcorn", R.drawable.flavor_popcorn),
-    PresetAsset("res_ketchup", "Ketchup", R.drawable.flavor_ketchup)
+    PresetAsset("res_bbq", "BBQ", R.drawable.flavor_bbq),
+    PresetAsset("res_chili_limonka", "Chili & limonka", R.drawable.flavor_chili_limonka),
+    PresetAsset("res_czosnek", "Czosnek", R.drawable.flavor_czosnek),
+    PresetAsset("res_ketchup", "Ketchup", R.drawable.flavor_ketchup),
+    PresetAsset("res_koperek", "Koperek", R.drawable.flavor_koperek),
+    PresetAsset("res_kurczak", "Kurczak", R.drawable.flavor_kurczak),
+    PresetAsset("res_orzechowe", "Orzechowe", R.drawable.flavor_orzechowe),
+    PresetAsset("res_pizza", "Pizza", R.drawable.flavor_pizza),
+    PresetAsset("res_sweet_chili", "Sweet chili", R.drawable.flavor_sweet_chili)
 )
 
 val BuiltInBrandLogos = listOf(
