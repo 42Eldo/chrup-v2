@@ -1,0 +1,121 @@
+package pl.chrup.app.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.withTransaction
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+@Database(
+    entities = [FlavorEntity::class, WeightEntity::class, BrandEntity::class, EntryEntity::class],
+    version = 1,
+    exportSchema = false
+)
+abstract class ChrupDatabase : RoomDatabase() {
+    abstract fun dao(): ChrupDao
+
+    companion object {
+        @Volatile private var INSTANCE: ChrupDatabase? = null
+        private val seedMutex = Mutex()
+
+        val defaultFlavors = listOf(
+            FlavorEntity(name = "Papryka", colorHex = "#FE4E4B", imageKey = "res_papryka"),
+            FlavorEntity(name = "Zielona cebulka", colorHex = "#36C36F", imageKey = "res_cebulka"),
+            FlavorEntity(name = "Solone", colorHex = "#FED001", imageKey = "res_solone"),
+            FlavorEntity(name = "Ser-cebula", colorHex = "#FB841B", imageKey = "res_ser"),
+            FlavorEntity(name = "Fromage", colorHex = "#40B9F5", imageKey = "res_fromage"),
+            FlavorEntity(name = "Bekon", colorHex = "#FF6CB5", imageKey = "res_bekon"),
+            FlavorEntity(name = "Chakalaka", colorHex = "#8B5EF2", imageKey = "res_chakalaka"),
+            FlavorEntity(name = "Popcorn", colorHex = "#FFEFC2", imageKey = "res_popcorn")
+        )
+
+        val defaultWeights = listOf(100, 130, 160, 200)
+
+        val defaultBrands = listOf(
+            BrandEntity(name = "Lay's", colorHex = "#FFD23F", logoKey = "logo_lays"),
+            BrandEntity(name = "Crunchips", colorHex = "#FF5252", logoKey = "logo_crunchips"),
+            BrandEntity(name = "Wiejskie Ziemniaczki", colorHex = "#2ECC71", logoKey = "logo_wiejskie"),
+            BrandEntity(name = "Przysnacki", colorHex = "#B45309", logoKey = "logo_przysnacki"),
+            BrandEntity(name = "Top Chips", colorHex = "#38BDF8", logoKey = "logo_topchips", storeBadge = "Biedronka"),
+            BrandEntity(name = "Big Snack", colorHex = "#0F766E", logoKey = "logo_bigsnack", storeBadge = "Dino"),
+            BrandEntity(name = "Bez marki", colorHex = "#E5E7EB", logoKey = "logo_none")
+        )
+
+        fun get(context: Context): ChrupDatabase =
+            INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    ChrupDatabase::class.java,
+                    "chrup.db"
+                ).build().also { INSTANCE = it }
+            }
+
+        suspend fun ensureSeeded(db: ChrupDatabase) {
+            seedMutex.withLock {
+                db.withTransaction {
+                    val dao = db.dao()
+                    if (dao.countFlavors() == 0) {
+                        defaultFlavors.forEach { dao.insertFlavor(it) }
+                    }
+                    if (dao.countWeights() == 0) {
+                        defaultWeights.forEach { dao.insertWeight(WeightEntity(grams = it)) }
+                    }
+                    if (dao.countBrands() == 0) {
+                        defaultBrands.forEach { dao.insertBrand(it) }
+                    }
+                }
+            }
+        }
+
+        suspend fun restoreMissingDefaults(db: ChrupDatabase): Int {
+            var restored = 0
+            seedMutex.withLock {
+                db.withTransaction {
+                    val dao = db.dao()
+                    val existingFlavors = dao.getAllFlavorsOnce()
+                    defaultFlavors.forEach { def ->
+                        val found = existingFlavors.find {
+                            it.imageKey == def.imageKey || it.name.equals(def.name, ignoreCase = true)
+                        }
+                        if (found == null) {
+                            dao.insertFlavor(def)
+                            restored++
+                        } else if (!found.isPinned || found.isArchived) {
+                            dao.updateFlavor(found.copy(isPinned = true, isArchived = false))
+                            restored++
+                        }
+                    }
+
+                    val existingWeights = dao.getAllWeightsOnce()
+                    defaultWeights.forEach { g ->
+                        val found = existingWeights.find { it.grams == g }
+                        if (found == null) {
+                            dao.insertWeight(WeightEntity(grams = g, isPinned = true))
+                            restored++
+                        } else if (!found.isPinned) {
+                            dao.updateWeight(found.copy(isPinned = true))
+                            restored++
+                        }
+                    }
+
+                    val existingBrands = dao.getAllBrandsOnce()
+                    defaultBrands.forEach { def ->
+                        val found = existingBrands.find {
+                            it.logoKey == def.logoKey || it.name.equals(def.name, ignoreCase = true)
+                        }
+                        if (found == null) {
+                            dao.insertBrand(def)
+                            restored++
+                        } else if (!found.isPinned || found.isArchived) {
+                            dao.updateBrand(found.copy(isPinned = true, isArchived = false))
+                            restored++
+                        }
+                    }
+                }
+            }
+            return restored
+        }
+    }
+}
