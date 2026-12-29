@@ -1,5 +1,9 @@
 package pl.chrup.app.ui.screens
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,12 +68,14 @@ import pl.chrup.app.ui.theme.NeoCard
 import pl.chrup.app.ui.theme.NeoConfirmDialog
 import pl.chrup.app.ui.theme.NeoPill
 import pl.chrup.app.ui.theme.contrastingInk
-import pl.chrup.app.ui.theme.formatKg
 import pl.chrup.app.ui.theme.formatPacks
 import pl.chrup.app.ui.theme.formatPercent
+import pl.chrup.app.ui.theme.formatWeight
+import pl.chrup.app.ui.theme.formatWeightFloat
 import pl.chrup.app.ui.theme.toComposeColor
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -84,20 +92,78 @@ sealed interface StatsRoute {
     data class BrandDetail(val brandId: Long) : StatsRoute
 }
 
+private fun openEntryDateTimePicker(
+    context: Context,
+    entry: EntryEntity,
+    onPicked: (Long) -> Unit
+) {
+    val zone = ZoneId.systemDefault()
+    val current = Instant.ofEpochMilli(entry.timestamp).atZone(zone).toLocalDateTime()
+
+    DatePickerDialog(
+        context,
+        { _, year, monthZeroBased, dayOfMonth ->
+            TimePickerDialog(
+                context,
+                { _, hourOfDay, minute ->
+                    val updatedDt = LocalDateTime.of(
+                        year,
+                        monthZeroBased + 1,
+                        dayOfMonth,
+                        hourOfDay,
+                        minute,
+                        0,
+                        0
+                    )
+                    onPicked(updatedDt.atZone(zone).toInstant().toEpochMilli())
+                },
+                current.hour,
+                current.minute,
+                true
+            ).show()
+        },
+        current.year,
+        current.monthValue - 1,
+        current.dayOfMonth
+    ).show()
+}
+
 @Composable
 fun StatsScreen(
     entries: List<EntryEntity>,
     flavors: List<FlavorEntity>,
     brands: List<BrandEntity>,
     defaultUsePacks: Boolean,
+    useKg: Boolean,
     onToggleEntryHalf: (EntryEntity) -> Unit,
+    onUpdateEntry: (EntryEntity) -> Unit,
     onDeleteEntry: (EntryEntity) -> Unit
 ) {
+    val context = LocalContext.current
     val tokens = LocalChrupTokens.current
     var period by remember { mutableStateOf(StatsPeriod.DAYS_30) }
     var usePacks by remember(defaultUsePacks) { mutableStateOf(defaultUsePacks) }
-    var route by remember { mutableStateOf<StatsRoute>(StatsRoute.Overview) }
+    var routeStack by remember { mutableStateOf(listOf<StatsRoute>(StatsRoute.Overview)) }
+    val route = routeStack.lastOrNull() ?: StatsRoute.Overview
     var entryToDelete by remember { mutableStateOf<EntryEntity?>(null) }
+
+    fun pushRoute(next: StatsRoute) {
+        routeStack = routeStack + next
+    }
+
+    fun popRoute() {
+        routeStack = if (routeStack.size > 1) routeStack.dropLast(1) else listOf(StatsRoute.Overview)
+    }
+
+    BackHandler(enabled = routeStack.size > 1) {
+        popRoute()
+    }
+
+    val openDateEditor: (EntryEntity) -> Unit = { entry ->
+        openEntryDateTimePicker(context, entry) { newTs ->
+            onUpdateEntry(entry.copy(timestamp = newTs))
+        }
+    }
 
     val flavorMap = remember(flavors) { flavors.associateBy { it.id } }
     val brandMap = remember(brands) { brands.associateBy { it.id } }
@@ -111,43 +177,51 @@ fun StatsScreen(
                 summary = summary,
                 period = period,
                 usePacks = usePacks,
+                useKg = useKg,
                 onPeriodChange = { period = it },
                 onToggleUnit = { usePacks = !usePacks },
-                onNavigate = { route = it }
+                onNavigate = ::pushRoute
             )
             StatsRoute.History -> StatsHistoryView(
                 entries = summary.filteredEntries,
                 period = period,
+                useKg = useKg,
                 flavorMap = flavorMap,
                 brandMap = brandMap,
-                onBack = { route = StatsRoute.Overview },
+                onBack = ::popRoute,
                 onToggleHalf = onToggleEntryHalf,
+                onEditDateTime = openDateEditor,
                 onRequestDelete = { entryToDelete = it }
             )
             StatsRoute.FlavorRanking -> StatsFlavorRankingView(
                 summary = summary,
                 usePacks = usePacks,
-                onBack = { route = StatsRoute.Overview },
-                onOpenFlavor = { route = StatsRoute.FlavorDetail(it) }
+                useKg = useKg,
+                onBack = ::popRoute,
+                onOpenFlavor = { pushRoute(StatsRoute.FlavorDetail(it)) }
             )
             StatsRoute.BrandRanking -> StatsBrandRankingView(
                 summary = summary,
-                onBack = { route = StatsRoute.Overview },
-                onOpenBrand = { route = StatsRoute.BrandDetail(it) }
+                useKg = useKg,
+                onBack = ::popRoute,
+                onOpenBrand = { pushRoute(StatsRoute.BrandDetail(it)) }
             )
             StatsRoute.WeightsDetail -> StatsWeightsDetailView(
                 summary = summary,
-                onBack = { route = StatsRoute.Overview }
+                useKg = useKg,
+                onBack = ::popRoute
             )
             StatsRoute.ActivityDetail -> StatsActivityDetailView(
                 summary = summary,
                 usePacks = usePacks,
-                onBack = { route = StatsRoute.Overview }
+                useKg = useKg,
+                onBack = ::popRoute
             )
             StatsRoute.TrendsDetail -> StatsTrendsDetailView(
                 summary = summary,
                 usePacks = usePacks,
-                onBack = { route = StatsRoute.Overview }
+                useKg = useKg,
+                onBack = ::popRoute
             )
             is StatsRoute.FlavorDetail -> {
                 val fl = flavorMap[r.flavorId]
@@ -156,13 +230,15 @@ fun StatsScreen(
                         flavor = fl,
                         entries = summary.filteredEntries.filter { it.flavorId == fl.id },
                         period = period,
+                        useKg = useKg,
                         brandMap = brandMap,
-                        onBack = { route = StatsRoute.Overview },
+                        onBack = ::popRoute,
                         onToggleHalf = onToggleEntryHalf,
+                        onEditDateTime = openDateEditor,
                         onRequestDelete = { entryToDelete = it }
                     )
                 } else {
-                    LaunchedEffect(r) { route = StatsRoute.Overview }
+                    LaunchedEffect(r) { popRoute() }
                 }
             }
             is StatsRoute.BrandDetail -> {
@@ -172,13 +248,15 @@ fun StatsScreen(
                         brand = br,
                         entries = summary.filteredEntries.filter { it.brandId == br.id },
                         period = period,
+                        useKg = useKg,
                         flavorMap = flavorMap,
-                        onBack = { route = StatsRoute.Overview },
+                        onBack = ::popRoute,
                         onToggleHalf = onToggleEntryHalf,
+                        onEditDateTime = openDateEditor,
                         onRequestDelete = { entryToDelete = it }
                     )
                 } else {
-                    LaunchedEffect(r) { route = StatsRoute.Overview }
+                    LaunchedEffect(r) { popRoute() }
                 }
             }
         }
@@ -188,7 +266,7 @@ fun StatsScreen(
         val fName = flavorMap[target.flavorId]?.name ?: "Smak"
         NeoConfirmDialog(
             title = "Usunąć wpis?",
-            message = "$fName (${target.effectiveGrams} g) zostanie trwale usunięty z historii.",
+            message = "$fName (${formatWeight(target.effectiveGrams, useKg)}) zostanie trwale usunięty z historii.",
             confirmText = "Usuń",
             onConfirm = {
                 onDeleteEntry(target)
@@ -205,6 +283,7 @@ private fun StatsOverviewView(
     summary: StatsSummary,
     period: StatsPeriod,
     usePacks: Boolean,
+    useKg: Boolean,
     onPeriodChange: (StatsPeriod) -> Unit,
     onToggleUnit: () -> Unit,
     onNavigate: (StatsRoute) -> Unit
@@ -264,15 +343,14 @@ private fun StatsOverviewView(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = formatKg(summary.totalGrams),
+                    text = formatWeight(summary.totalGrams, useKg),
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Black,
                     color = Color.White
                 )
                 Spacer(Modifier.height(4.dp))
-                val avgStr = String.format(Locale.forLanguageTag("pl-PL"), "%.0f", summary.avgGramsPerDay)
                 Text(
-                    text = "${formatPacks(summary.totalPacks)} paczek • śr. $avgStr g/dzień • ${summary.filteredEntries.size} wpisów",
+                    text = "${formatPacks(summary.totalPacks)} paczek • śr. ${formatWeightFloat(summary.avgGramsPerDay, useKg)}/dzień • ${summary.filteredEntries.size} wpisów",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = tokens.accent
@@ -327,7 +405,7 @@ private fun StatsOverviewView(
                         )
                         if (topF != null) {
                             Text(
-                                text = "${topF.grams} g (${formatPercent(topF.shareByGrams)})",
+                                text = "${formatWeight(topF.grams, useKg)} (${formatPercent(topF.shareByGrams)})",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = fInk.copy(alpha = 0.9f)
@@ -527,6 +605,7 @@ private fun StatsOverviewView(
                 NeoBarChart(
                     points = summary.recentTrend,
                     usePacks = usePacks,
+                    useKg = useKg,
                     barColor = tokens.accent,
                     chartHeight = 104.dp
                 )
@@ -550,7 +629,7 @@ private fun StatsOverviewView(
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(store, fontSize = 12.sp, fontWeight = FontWeight.Black, color = tokens.ink)
-                            Text("$grams g (${formatPercent(sh)})", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = tokens.mutedInk)
+                            Text("${formatWeight(grams, useKg)} (${formatPercent(sh)})", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = tokens.mutedInk)
                         }
                         NeoShareBar(share = sh, color = color, height = 11.dp)
                     }
@@ -564,10 +643,12 @@ private fun StatsOverviewView(
 private fun StatsHistoryView(
     entries: List<EntryEntity>,
     period: StatsPeriod,
+    useKg: Boolean,
     flavorMap: Map<Long, FlavorEntity>,
     brandMap: Map<Long, BrandEntity>,
     onBack: () -> Unit,
     onToggleHalf: (EntryEntity) -> Unit,
+    onEditDateTime: (EntryEntity) -> Unit,
     onRequestDelete: (EntryEntity) -> Unit
 ) {
     val tokens = LocalChrupTokens.current
@@ -617,7 +698,7 @@ private fun StatsHistoryView(
                     else -> date.format(dateFmt)
                 }
                 Text(
-                    text = "$label (${list.sumOf { it.effectiveGrams }} g)",
+                    text = "$label (${formatWeight(list.sumOf { it.effectiveGrams }, useKg)})",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Black,
                     color = tokens.mutedInk,
@@ -629,8 +710,10 @@ private fun StatsHistoryView(
                     entry = e,
                     flavor = flavorMap[e.flavorId],
                     brand = brandMap[e.brandId],
+                    useKg = useKg,
                     timeText = timeFmt.format(Instant.ofEpochMilli(e.timestamp)),
                     onToggleHalf = { onToggleHalf(e) },
+                    onEditDateTime = { onEditDateTime(e) },
                     onDelete = { onRequestDelete(e) }
                 )
             }
@@ -643,8 +726,10 @@ private fun EntryRowCard(
     entry: EntryEntity,
     flavor: FlavorEntity?,
     brand: BrandEntity?,
+    useKg: Boolean,
     timeText: String,
     onToggleHalf: () -> Unit,
+    onEditDateTime: () -> Unit,
     onDelete: () -> Unit
 ) {
     val tokens = LocalChrupTokens.current
@@ -653,11 +738,11 @@ private fun EntryRowCard(
         Row(
             modifier = Modifier.fillMaxWidth().padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(44.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .border(2.dp, tokens.ink, RoundedCornerShape(10.dp))
             ) {
@@ -666,12 +751,25 @@ private fun EntryRowCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(flavor?.name ?: "Usunięty smak", fontSize = 14.sp, fontWeight = FontWeight.Black, color = tokens.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    text = "${brand?.name ?: "Bez marki"} • ${entry.effectiveGrams} g • $timeText",
+                    text = "${brand?.name ?: "Bez marki"} • ${formatWeight(entry.effectiveGrams, useKg)} • $timeText",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = tokens.mutedInk,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+            }
+            // Edycja daty i godziny
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(tokens.surfaceMuted)
+                    .border(1.6.dp, tokens.ink, CircleShape)
+                    .clickable(onClick = onEditDateTime),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Edit, contentDescription = "Zmień datę i godzinę", tint = tokens.ink, modifier = Modifier.size(15.dp))
             }
             // Klikalna pigułka ½ / 1
             Box(
@@ -680,25 +778,25 @@ private fun EntryRowCard(
                     .background(if (entry.isHalfPack) Color(0xFFFB841B) else tokens.surfaceMuted, RoundedCornerShape(8.dp))
                     .border(1.8.dp, tokens.ink, RoundedCornerShape(8.dp))
                     .clickable(onClick = onToggleHalf)
-                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                    .padding(horizontal = 7.dp, vertical = 5.dp)
             ) {
                 Text(
                     text = if (entry.isHalfPack) "½" else "1×",
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Black,
                     color = tokens.ink
                 )
             }
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(Color(0xFFFFE4E4))
                     .border(1.6.dp, tokens.ink, CircleShape)
                     .clickable(onClick = onDelete),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Delete, contentDescription = "Usuń", tint = Color(0xFFC92E2F), modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Delete, contentDescription = "Usuń", tint = Color(0xFFC92E2F), modifier = Modifier.size(15.dp))
             }
         }
     }
@@ -708,6 +806,7 @@ private fun EntryRowCard(
 private fun StatsFlavorRankingView(
     summary: StatsSummary,
     usePacks: Boolean,
+    useKg: Boolean,
     onBack: () -> Unit,
     onOpenFlavor: (Long) -> Unit
 ) {
@@ -748,7 +847,7 @@ private fun StatsFlavorRankingView(
                         }
                         NeoShareBar(share = share, color = bg, height = 10.dp)
                         Text(
-                            "${item.grams} g • ${formatPacks(item.packs)} paczek • ${item.count} wpisów",
+                            "${formatWeight(item.grams, useKg)} • ${formatPacks(item.packs)} paczek • ${item.count} wpisów",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = tokens.mutedInk
@@ -763,6 +862,7 @@ private fun StatsFlavorRankingView(
 @Composable
 private fun StatsBrandRankingView(
     summary: StatsSummary,
+    useKg: Boolean,
     onBack: () -> Unit,
     onOpenBrand: (Long) -> Unit
 ) {
@@ -798,9 +898,21 @@ private fun StatsBrandRankingView(
                         BrandLogoImage(item.brand.logoKey, item.brand.name, bg)
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(item.brand.name, fontSize = 14.sp, fontWeight = FontWeight.Black, color = tokens.ink)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.weight(1f).padding(end = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    item.brand.name,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = tokens.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
                                 if (!item.brand.storeBadge.isNullOrBlank()) {
                                     NeoPill(text = item.brand.storeBadge, bgColor = Color(0xFF1A1A1A), textColor = Color.White)
                                 }
@@ -809,7 +921,7 @@ private fun StatsBrandRankingView(
                         }
                         NeoShareBar(share = item.shareByGrams, color = bg, height = 10.dp)
                         Text(
-                            "${item.grams} g • ${formatPacks(item.packs)} paczek",
+                            "${formatWeight(item.grams, useKg)} • ${formatPacks(item.packs)} paczek",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = tokens.mutedInk
@@ -822,7 +934,7 @@ private fun StatsBrandRankingView(
 }
 
 @Composable
-private fun StatsWeightsDetailView(summary: StatsSummary, onBack: () -> Unit) {
+private fun StatsWeightsDetailView(summary: StatsSummary, useKg: Boolean, onBack: () -> Unit) {
     val tokens = LocalChrupTokens.current
     val totalCount = summary.filteredEntries.size.coerceAtLeast(1)
     Column(
@@ -860,7 +972,7 @@ private fun StatsWeightsDetailView(summary: StatsSummary, onBack: () -> Unit) {
                     }
                     NeoShareBar(share = sh, color = Color(0xFFFB841B), height = 12.dp)
                     Text(
-                        "Całe: ${w.wholeCount} • Pół: ${w.halfCount} • Łącznie ${w.totalGrams} g",
+                        "Całe: ${w.wholeCount} • Pół: ${w.halfCount} • Łącznie ${formatWeight(w.totalGrams, useKg)}",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = tokens.mutedInk
@@ -872,7 +984,7 @@ private fun StatsWeightsDetailView(summary: StatsSummary, onBack: () -> Unit) {
 }
 
 @Composable
-private fun StatsActivityDetailView(summary: StatsSummary, usePacks: Boolean, onBack: () -> Unit) {
+private fun StatsActivityDetailView(summary: StatsSummary, usePacks: Boolean, useKg: Boolean, onBack: () -> Unit) {
     val tokens = LocalChrupTokens.current
     Column(
         modifier = Modifier
@@ -893,14 +1005,20 @@ private fun StatsActivityDetailView(summary: StatsSummary, usePacks: Boolean, on
         NeoCard(bgColor = tokens.surface) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("DNI TYGODNIA (${summary.period.shortLabel.uppercase()})", fontSize = 12.sp, fontWeight = FontWeight.Black, color = tokens.ink)
-                NeoBarChart(points = summary.weekdayStats, usePacks = usePacks, barColor = Color(0xFF36C36F), chartHeight = 115.dp)
+                NeoBarChart(
+                    points = summary.weekdayStats,
+                    usePacks = usePacks,
+                    useKg = useKg,
+                    barColor = Color(0xFF36C36F),
+                    chartHeight = 115.dp
+                )
             }
         }
     }
 }
 
 @Composable
-private fun StatsTrendsDetailView(summary: StatsSummary, usePacks: Boolean, onBack: () -> Unit) {
+private fun StatsTrendsDetailView(summary: StatsSummary, usePacks: Boolean, useKg: Boolean, onBack: () -> Unit) {
     val tokens = LocalChrupTokens.current
     Column(
         modifier = Modifier
@@ -914,7 +1032,13 @@ private fun StatsTrendsDetailView(summary: StatsSummary, usePacks: Boolean, onBa
         NeoCard(bgColor = tokens.surface) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("OSTATNIE 8 TYGODNI", fontSize = 12.sp, fontWeight = FontWeight.Black, color = tokens.ink)
-                NeoBarChart(points = summary.recentTrend, usePacks = usePacks, barColor = tokens.accent, chartHeight = 130.dp)
+                NeoBarChart(
+                    points = summary.recentTrend,
+                    usePacks = usePacks,
+                    useKg = useKg,
+                    barColor = tokens.accent,
+                    chartHeight = 130.dp
+                )
             }
         }
 
@@ -924,6 +1048,7 @@ private fun StatsTrendsDetailView(summary: StatsSummary, usePacks: Boolean, onBa
                 NeoBarChart(
                     points = summary.monthlyTrend,
                     usePacks = usePacks,
+                    useKg = useKg,
                     barColor = Color(0xFF40B9F5),
                     chartHeight = 130.dp,
                     showSubLabels = true
@@ -938,9 +1063,11 @@ private fun StatsFlavorDetailView(
     flavor: FlavorEntity,
     entries: List<EntryEntity>,
     period: StatsPeriod,
+    useKg: Boolean,
     brandMap: Map<Long, BrandEntity>,
     onBack: () -> Unit,
     onToggleHalf: (EntryEntity) -> Unit,
+    onEditDateTime: (EntryEntity) -> Unit,
     onRequestDelete: (EntryEntity) -> Unit
 ) {
     val tokens = LocalChrupTokens.current
@@ -970,7 +1097,7 @@ private fun StatsFlavorDetailView(
                     ) {
                         Column {
                             Text("ZJEDZONE", fontSize = 10.sp, fontWeight = FontWeight.Black, color = contrastingInk(bg))
-                            Text(formatKg(totalG), fontSize = 24.sp, fontWeight = FontWeight.Black, color = contrastingInk(bg))
+                            Text(formatWeight(totalG, useKg), fontSize = 24.sp, fontWeight = FontWeight.Black, color = contrastingInk(bg))
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text("PACZEK", fontSize = 10.sp, fontWeight = FontWeight.Black, color = contrastingInk(bg))
@@ -990,7 +1117,7 @@ private fun StatsFlavorDetailView(
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(bName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tokens.ink)
-                                    Text("$g g (${formatPercent(sh)})", fontSize = 11.sp, fontWeight = FontWeight.Black, color = tokens.mutedInk)
+                                    Text("${formatWeight(g, useKg)} (${formatPercent(sh)})", fontSize = 11.sp, fontWeight = FontWeight.Black, color = tokens.mutedInk)
                                 }
                                 NeoShareBar(share = sh, color = bg, height = 10.dp)
                             }
@@ -1007,8 +1134,10 @@ private fun StatsFlavorDetailView(
                 entry = e,
                 flavor = flavor,
                 brand = brandMap[e.brandId],
+                useKg = useKg,
                 timeText = timeFmt.format(Instant.ofEpochMilli(e.timestamp)),
                 onToggleHalf = { onToggleHalf(e) },
+                onEditDateTime = { onEditDateTime(e) },
                 onDelete = { onRequestDelete(e) }
             )
         }
@@ -1020,9 +1149,11 @@ private fun StatsBrandDetailView(
     brand: BrandEntity,
     entries: List<EntryEntity>,
     period: StatsPeriod,
+    useKg: Boolean,
     flavorMap: Map<Long, FlavorEntity>,
     onBack: () -> Unit,
     onToggleHalf: (EntryEntity) -> Unit,
+    onEditDateTime: (EntryEntity) -> Unit,
     onRequestDelete: (EntryEntity) -> Unit
 ) {
     val tokens = LocalChrupTokens.current
@@ -1051,7 +1182,7 @@ private fun StatsBrandDetailView(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
                             Text("ZJEDZONE", fontSize = 10.sp, fontWeight = FontWeight.Black, color = ink)
-                            Text(formatKg(totalG), fontSize = 24.sp, fontWeight = FontWeight.Black, color = ink)
+                            Text(formatWeight(totalG, useKg), fontSize = 24.sp, fontWeight = FontWeight.Black, color = ink)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text("PACZEK", fontSize = 10.sp, fontWeight = FontWeight.Black, color = ink)
@@ -1071,7 +1202,7 @@ private fun StatsBrandDetailView(
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(fl?.name ?: "Usunięty", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tokens.ink)
-                                    Text("$g g (${formatPercent(sh)})", fontSize = 11.sp, fontWeight = FontWeight.Black, color = tokens.mutedInk)
+                                    Text("${formatWeight(g, useKg)} (${formatPercent(sh)})", fontSize = 11.sp, fontWeight = FontWeight.Black, color = tokens.mutedInk)
                                 }
                                 NeoShareBar(share = sh, color = fl?.colorHex?.toComposeColor() ?: Color(0xFF40B9F5), height = 10.dp)
                             }
@@ -1088,8 +1219,10 @@ private fun StatsBrandDetailView(
                 entry = e,
                 flavor = flavorMap[e.flavorId],
                 brand = brand,
+                useKg = useKg,
                 timeText = timeFmt.format(Instant.ofEpochMilli(e.timestamp)),
                 onToggleHalf = { onToggleHalf(e) },
+                onEditDateTime = { onEditDateTime(e) },
                 onDelete = { onRequestDelete(e) }
             )
         }

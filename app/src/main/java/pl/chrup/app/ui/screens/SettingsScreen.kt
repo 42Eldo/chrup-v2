@@ -100,8 +100,10 @@ fun SettingsScreen(
     entriesCount: Int,
     themeVariant: ThemeVariant,
     defaultUsePacks: Boolean,
+    useKgThreshold: Boolean,
     onThemeChange: (ThemeVariant) -> Unit,
     onDefaultUnitChange: (Boolean) -> Unit,
+    onUseKgThresholdChange: (Boolean) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -589,6 +591,33 @@ fun SettingsScreen(
                         }
                     }
                     item {
+                        NeoCard(bgColor = tokens.surface) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onUseKgThresholdChange(!useKgThreshold) }
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Przeliczaj na kg od 1000 g", fontSize = 14.sp, fontWeight = FontWeight.Black, color = tokens.ink)
+                                    Text(
+                                        if (useKgThreshold) "Włączone: np. 1,2 kg" else "Wyłączone: zawsze gramy (np. 1200 g)",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.mutedInk
+                                    )
+                                }
+                                Switch(
+                                    checked = useKgThreshold,
+                                    onCheckedChange = onUseKgThresholdChange,
+                                    colors = SwitchDefaults.colors(checkedTrackColor = tokens.accent, checkedThumbColor = tokens.ink)
+                                )
+                            }
+                        }
+                    }
+                    item {
                         ActionRowCard(
                             title = "Przywróć domyślne kategorie",
                             subtitle = "Odtwarza brakujące lub ukryte startowe smaki, wagi i marki",
@@ -612,7 +641,7 @@ fun SettingsScreen(
                     item {
                         NeoCard(bgColor = tokens.surfaceMuted, shadowOffset = 2.dp) {
                             Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                Text("CHRUP! v2.0", fontSize = 14.sp, fontWeight = FontWeight.Black, color = tokens.ink)
+                                Text("CHRUP! v2.1", fontSize = 14.sp, fontWeight = FontWeight.Black, color = tokens.ink)
                                 Text(
                                     "Lokalny rejestr chipsów • SQLite (Room) • Zero reklam i chmury • Wbudowane zdjęcia smaków i logotypy marek.",
                                     fontSize = 11.sp,

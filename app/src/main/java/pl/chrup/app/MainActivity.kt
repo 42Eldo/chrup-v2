@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +57,7 @@ import pl.chrup.app.data.EntryEntity
 import pl.chrup.app.data.FlavorEntity
 import pl.chrup.app.data.FlavorWithStats
 import pl.chrup.app.data.ImageStorage
+import pl.chrup.app.data.ThemeVariant
 import pl.chrup.app.data.WeightEntity
 import pl.chrup.app.ui.screens.AddCustomModal
 import pl.chrup.app.ui.screens.AddFlowScreen
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var themeVariant by remember { mutableStateOf(prefs.getThemeVariant()) }
             var defaultUsePacks by remember { mutableStateOf(prefs.getDefaultStatsUnitPacks()) }
+            var useKgThreshold by remember { mutableStateOf(prefs.getUseKgThreshold()) }
             val tokens = remember(themeVariant) { tokensFor(themeVariant) }
 
             CompositionLocalProvider(LocalChrupTokens provides tokens) {
@@ -90,6 +92,7 @@ class MainActivity : ComponentActivity() {
                     onConsumeSharedUri = { pendingSharedUri.value = null },
                     themeVariant = themeVariant,
                     defaultUsePacks = defaultUsePacks,
+                    useKgThreshold = useKgThreshold,
                     onThemeChange = {
                         themeVariant = it
                         prefs.setThemeVariant(it)
@@ -97,6 +100,10 @@ class MainActivity : ComponentActivity() {
                     onDefaultUnitChange = {
                         defaultUsePacks = it
                         prefs.setDefaultStatsUnitPacks(it)
+                    },
+                    onUseKgThresholdChange = {
+                        useKgThreshold = it
+                        prefs.setUseKgThreshold(it)
                     }
                 )
             }
@@ -133,10 +140,12 @@ private fun ChrupAppRoot(
     db: ChrupDatabase,
     sharedUri: Uri?,
     onConsumeSharedUri: () -> Unit,
-    themeVariant: pl.chrup.app.data.ThemeVariant,
+    themeVariant: ThemeVariant,
     defaultUsePacks: Boolean,
-    onThemeChange: (pl.chrup.app.data.ThemeVariant) -> Unit,
-    onDefaultUnitChange: (Boolean) -> Unit
+    useKgThreshold: Boolean,
+    onThemeChange: (ThemeVariant) -> Unit,
+    onDefaultUnitChange: (Boolean) -> Unit,
+    onUseKgThresholdChange: (Boolean) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val tokens = LocalChrupTokens.current
@@ -183,6 +192,11 @@ private fun ChrupAppRoot(
             delay(3200)
             infoMessage = null
         }
+    }
+
+    // Obsługa systemowego przycisku Wstecz na krokach dodawania (3 -> 2 -> 1)
+    BackHandler(enabled = currentTab == AppTab.ADD && flowStep > 1 && modalType == null) {
+        flowStep = (flowStep - 1).coerceAtLeast(1)
     }
 
     // Obsługa obrazka udostępnionego z Google Grafiki: Udostępnij -> CHRUP!
@@ -254,10 +268,12 @@ private fun ChrupAppRoot(
                                     label = "Dodano: ${fl.name} • $effG g • ${brand.name}"
                                 )
                             }
+                            // Reset ścieżki dodawania i automatyczne przejście do Statystyk
                             flowStep = 1
                             chosenFlavor = null
                             chosenWeight = null
                             isHalfPack = false
+                            currentTab = AppTab.STATS
                         },
                         onOpenAddCustom = { type ->
                             modalInitial = CustomModalInitial(isPinned = true)
@@ -270,6 +286,7 @@ private fun ChrupAppRoot(
                         flavors = allFlavors,
                         brands = allBrands,
                         defaultUsePacks = defaultUsePacks,
+                        useKg = useKgThreshold,
                         onToggleEntryHalf = { e ->
                             scope.launch {
                                 val newHalf = !e.isHalfPack
@@ -281,6 +298,12 @@ private fun ChrupAppRoot(
                                         packsCount = if (newHalf) 0.5f else 1.0f
                                     )
                                 )
+                            }
+                        },
+                        onUpdateEntry = { updated ->
+                            scope.launch {
+                                dao.updateEntry(updated)
+                                infoMessage = "Zapisano datę i godzinę"
                             }
                         },
                         onDeleteEntry = { e ->
@@ -299,8 +322,10 @@ private fun ChrupAppRoot(
                         entriesCount = allEntries.size,
                         themeVariant = themeVariant,
                         defaultUsePacks = defaultUsePacks,
+                        useKgThreshold = useKgThreshold,
                         onThemeChange = onThemeChange,
                         onDefaultUnitChange = onDefaultUnitChange,
+                        onUseKgThresholdChange = onUseKgThresholdChange,
                         onShowMessage = { infoMessage = it }
                     )
                 }
@@ -471,6 +496,7 @@ private fun ChrupAppRoot(
                             chosenFlavor = null
                             chosenWeight = null
                             isHalfPack = false
+                            currentTab = AppTab.STATS
                         }
                     } else {
                         infoMessage = "Dodano markę: $name"

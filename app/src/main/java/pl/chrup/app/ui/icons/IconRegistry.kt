@@ -77,6 +77,15 @@ fun resolveBrandDrawable(logoKey: String?): Int? = when (logoKey) {
     else -> null
 }
 
+fun hasBrandGraphic(logoKey: String?): Boolean {
+    if (logoKey == "logo_none") return false
+    if (resolveBrandDrawable(logoKey) != null) return true
+    return logoKey
+        ?.takeIf { !it.startsWith("res_") && !it.startsWith("logo_") }
+        ?.let { File(it) }
+        ?.exists() == true
+}
+
 @Composable
 fun FlavorImage(
     imageKey: String?,
@@ -167,7 +176,7 @@ fun BrandLogoImage(
             painter = rememberAsyncImagePainter(localFile),
             contentDescription = brandName,
             contentScale = ContentScale.Fit,
-            modifier = modifier.fillMaxSize().padding(6.dp)
+            modifier = modifier.fillMaxSize()
         )
         bundledRes != null -> Image(
             painter = painterResource(id = bundledRes),

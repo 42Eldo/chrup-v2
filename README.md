@@ -1,19 +1,17 @@
-# CHRUP! v2.0
+# CHRUP! v2.1
 
-Kompletna, w 100% offline aplikacja Android do szybkiego logowania zjedzonych chipsów i przeglądania statystyk.
+Kompletna, w 100% offline aplikacja Android do szybkiego logowania zjedzonych chipsów i przeglądania statystyk (baza: v2.0).
 
-## Co znajduje się w paczce
-- `gradle.properties`, `build.gradle.kts`, `settings.gradle.kts` i workflow GitHub Actions (`.github/workflows/build-apk.yml`)
-- Zdjęcia 9 smaków w `app/src/main/res/drawable/` (8 startowych + Ketchup gotowy jako preset w modalu dodawania)
-- Logotypy 7 marek (`Lay's`, `Crunchips`, `Wiejskie Ziemniaczki`, `Przysnacki`, `Top Chips`, `Big Snack`, `Bez marki`)
-- Ikona aplikacji (`ic_launcher` + `ic_launcher_round`) we wszystkich rozdzielczościach
-- Pełny ekran dodawania (3 kroki + suwak ½ + udostępnianie obrazków z Google Grafiki)
-- Interaktywny ekran **Statystyki** (filtr okresu, paczka chipsów z przełącznikiem `g / szt.`, klikalne kafelki Bento i 7 pod-ekranów szczegółowych, w tym historia z edycją/usuwaniem i heatmapa 12 tygodni)
-- Pełny ekran **Ustawienia** (zarządzanie smakami/gramaturami/markami, eksport CSV/JSON + Share Sheet, import JSON, 3 warianty motywu, czyszczenie i reset)
+## Zmiany w v2.1 (na bazie v2.0)
+- `Dodaj`: usunięte białe kółka z licznikami na kafelkach smaków
+- `Dodaj`: kafelki marek z grafiką bez dolnego podpisu — logo wypełnia cały kafelek (wyjątek: `Bez marki`, gdzie zostaje podpis dla czytelności)
+- `Dodaj`: po wyborze marki (krok 3) aplikacja automatycznie przenosi do **Statystyk** i zeruje ścieżkę dodawania
+- `Nawigacja`: obsługa systemowego przycisku **wstecz** na krokach dodawania (3→2→1) oraz we wszystkich podekranach **Statystyk** (ze stosem powrotu)
+- `Statystyki`: edycja **daty i godziny** historycznych wpisów (ikona ołówka → DatePicker + TimePicker 24h)
+- `Statystyki` / `Ustawienia`: przełącznik przeliczania wag ≥ 1000 g na `kg` (zaokrąglenie do 1 miejsca po przecinku, np. `1,2 kg`)
+- Wersja APK: `versionCode = 3`, `versionName = "2.1"` (aktualizacja nad v2.0 zachowuje bazę `chrup.db`)
 
 ## Budowa APK przez GitHub Actions
-1. Wrzuć **zawartość** tego folderu do głównego katalogu repozytorium GitHub (pamiętaj o ukrytym folderze `.github/`).
-2. Wejdź w zakładkę **Actions** → uruchom **Build CHRUP APK** (lub poczekaj na automatyczny build po pushu).
-3. Pobierz artefakt **chrup-debug-apk** i zainstaluj plik `app-debug.apk` na telefonie.
-
-Instalacja v2.0 nad starszą wersją v1.0 zachowuje istniejącą bazę wpisów `chrup.db`.
+1. Wrzuć **zawartość** tej paczki do głównego katalogu repozytorium GitHub (pamiętaj o ukrytym folderze `.github/`).
+2. Wejdź w **Actions** → uruchom **Build CHRUP APK**.
+3. Pobierz artefakt **chrup-debug-apk** i zainstaluj `app-debug.apk`.

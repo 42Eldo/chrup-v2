@@ -25,4 +25,10 @@ class AppPreferences(context: Context) {
     fun setDefaultStatsUnitPacks(usePacks: Boolean) {
         prefs.edit().putBoolean("stats_unit_packs", usePacks).apply()
     }
+
+    fun getUseKgThreshold(): Boolean = prefs.getBoolean("use_kg_threshold", true)
+
+    fun setUseKgThreshold(enabled: Boolean) {
+        prefs.edit().putBoolean("use_kg_threshold", enabled).apply()
+    }
 }

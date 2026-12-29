@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -28,10 +26,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,12 +41,12 @@ import pl.chrup.app.data.FlavorWithStats
 import pl.chrup.app.data.WeightEntity
 import pl.chrup.app.ui.icons.BrandLogoImage
 import pl.chrup.app.ui.icons.FlavorImage
+import pl.chrup.app.ui.icons.hasBrandGraphic
 import pl.chrup.app.ui.theme.LocalChrupTokens
 import pl.chrup.app.ui.theme.NeoCard
 import pl.chrup.app.ui.theme.NeoDashedButton
 import pl.chrup.app.ui.theme.NeoPill
 import pl.chrup.app.ui.theme.contrastingInk
-import pl.chrup.app.ui.theme.formatPacks
 import pl.chrup.app.ui.theme.toComposeColor
 
 @Composable
@@ -187,24 +181,6 @@ private fun FlavorGridStep(
                             fallbackColor = bg,
                             fallbackLabel = fl.name
                         )
-                        // Licznik paczek w prawym górnym rogu
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .size(28.dp)
-                                .background(Color.White, CircleShape)
-                                .border(2.dp, tokens.ink, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = formatPacks(fl.totalPacks),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                color = tokens.ink,
-                                maxLines = 1
-                            )
-                        }
                     }
                     Box(
                         modifier = Modifier
@@ -346,15 +322,22 @@ private fun BrandGridStep(
         items(brands, key = { it.id }) { b ->
             val bg = b.colorHex.toComposeColor()
             val textInk = contrastingInk(bg)
+            val showGraphicOnly = hasBrandGraphic(b.logoKey)
             NeoCard(bgColor = bg, onClick = { onSelect(b) }) {
                 Box(modifier = Modifier.fillMaxWidth().height(112.dp)) {
                     BrandLogoImage(
                         logoKey = b.logoKey,
                         brandName = b.name,
                         bgColor = bg,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 22.dp)
+                        modifier = if (showGraphicOnly) {
+                            Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                        } else {
+                            Modifier
+                                .fillMaxSize()
+                                .padding(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 22.dp)
+                        }
                     )
                     if (!b.storeBadge.isNullOrBlank()) {
                         val badgeColor = when {
@@ -379,17 +362,19 @@ private fun BrandGridStep(
                             )
                         }
                     }
-                    Text(
-                        text = b.name,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black,
-                        color = textInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
-                    )
+                    if (!showGraphicOnly) {
+                        Text(
+                            text = b.name,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            color = textInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 8.dp, vertical = 5.dp)
+                        )
+                    }
                 }
             }
         }

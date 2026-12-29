@@ -87,13 +87,31 @@ fun formatPacks(packs: Float): String {
 
 fun formatGrams(grams: Int): String = "$grams g"
 
-fun formatKg(grams: Int): String {
-    return if (grams >= 1000) {
-        String.format(plLocale, "%.2f kg", grams / 1000f)
+fun formatWeight(grams: Int, useKg: Boolean): String {
+    return if (useKg && grams >= 1000) {
+        String.format(plLocale, "%.1f kg", grams / 1000.0)
     } else {
         "$grams g"
     }
 }
+
+fun formatWeightFloat(grams: Float, useKg: Boolean): String {
+    return if (useKg && grams >= 1000f) {
+        String.format(plLocale, "%.1f kg", grams / 1000.0)
+    } else {
+        String.format(plLocale, "%.0f g", grams)
+    }
+}
+
+fun formatWeightChartLabel(grams: Int, useKg: Boolean): String {
+    return if (useKg && grams >= 1000) {
+        String.format(plLocale, "%.1f kg", grams / 1000.0)
+    } else {
+        grams.toString()
+    }
+}
+
+fun formatKg(grams: Int): String = formatWeight(grams, useKg = true)
 
 fun formatPercent(share: Float): String {
     val pct = (share.coerceIn(0f, 1f) * 100f)

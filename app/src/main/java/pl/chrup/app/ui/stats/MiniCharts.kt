@@ -29,11 +29,13 @@ import pl.chrup.app.data.BarPoint
 import pl.chrup.app.data.HeatmapDay
 import pl.chrup.app.ui.theme.LocalChrupTokens
 import pl.chrup.app.ui.theme.formatPacks
+import pl.chrup.app.ui.theme.formatWeightChartLabel
 
 @Composable
 fun NeoBarChart(
     points: List<BarPoint>,
     usePacks: Boolean,
+    useKg: Boolean,
     barColor: Color,
     chartHeight: Dp = 120.dp,
     showSubLabels: Boolean = false
@@ -55,12 +57,15 @@ fun NeoBarChart(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (v > 0f) {
+                    val valueLabel = if (usePacks) formatPacks(p.packs) else formatWeightChartLabel(p.grams, useKg)
                     Text(
-                        text = if (usePacks) formatPacks(p.packs) else "${p.grams}",
-                        fontSize = 9.sp,
+                        text = valueLabel,
+                        fontSize = if (valueLabel.length >= 6) 7.5.sp else 9.sp,
                         fontWeight = FontWeight.Black,
                         color = tokens.ink,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip
                     )
                 } else {
                     Text(text = " ", fontSize = 9.sp)
