@@ -8,6 +8,7 @@ import pl.chrup.app.data.ThemeVariant
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 data class ChrupTokens(
     val bg: Color,
@@ -115,5 +116,5 @@ fun formatKg(grams: Int): String = formatWeight(grams, useKg = true)
 
 fun formatPercent(share: Float): String {
     val pct = (share.coerceIn(0f, 1f) * 100f)
-    return if (pct > 0f && pct < 1f) "<1%" else "${pct.toInt()}%"
+    return if (pct > 0f && pct < 1f) "<1%" else "${pct.roundToInt()}%"
 }

@@ -63,14 +63,23 @@ val BuiltInBrandLogos = listOf(
 @DrawableRes
 fun resolveFlavorDrawable(imageKey: String?): Int? = when (imageKey) {
     "res_papryka" -> R.drawable.flavor_papryka
-    "res_cebulka" -> R.drawable.flavor_cebulka
+    "res_zielona_cebulka", "res_cebulka" -> R.drawable.flavor_zielona_cebulka
     "res_solone" -> R.drawable.flavor_solone
+    "res_ser_cebula" -> R.drawable.flavor_ser_cebula
     "res_ser" -> R.drawable.flavor_ser
     "res_fromage" -> R.drawable.flavor_fromage
     "res_bekon" -> R.drawable.flavor_bekon
     "res_chakalaka" -> R.drawable.flavor_chakalaka
     "res_popcorn" -> R.drawable.flavor_popcorn
+    "res_bbq" -> R.drawable.flavor_bbq
+    "res_chili_limonka" -> R.drawable.flavor_chili_limonka
+    "res_czosnek" -> R.drawable.flavor_czosnek
     "res_ketchup" -> R.drawable.flavor_ketchup
+    "res_koperek" -> R.drawable.flavor_koperek
+    "res_kurczak" -> R.drawable.flavor_kurczak
+    "res_orzechowe" -> R.drawable.flavor_orzechowe
+    "res_pizza" -> R.drawable.flavor_pizza
+    "res_sweet_chili" -> R.drawable.flavor_sweet_chili
     else -> null
 }
 

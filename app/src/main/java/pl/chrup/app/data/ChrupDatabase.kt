@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -52,6 +54,33 @@ abstract class ChrupDatabase : RoomDatabase() {
             BrandEntity(name = "Big Snack", colorHex = "#0F766E", logoKey = "logo_bigsnack", storeBadge = "Dino"),
             BrandEntity(name = "Bez marki", colorHex = "#E5E7EB", logoKey = "logo_none")
         )
+
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Aktualizacja starych kluczy grafik z v2.1 do nowych nazw plików .webp
+                db.execSQL("UPDATE flavors SET imageKey = 'res_zielona_cebulka' WHERE imageKey = 'res_cebulka'")
+                db.execSQL("UPDATE flavors SET imageKey = 'res_ser_cebula' WHERE imageKey = 'res_ser' AND LOWER(name) LIKE '%cebul%'")
+
+                // Odświeżenie kolorów wyłącznie dla domyślnych niezmienionych wartości z v2.1
+                db.execSQL("UPDATE flavors SET colorHex = '#FE5252' WHERE imageKey = 'res_papryka' AND UPPER(colorHex) = '#FE4E4B'")
+                db.execSQL("UPDATE flavors SET colorHex = '#2B9348' WHERE imageKey = 'res_zielona_cebulka' AND UPPER(colorHex) = '#36C36F'")
+                db.execSQL("UPDATE flavors SET colorHex = '#FFC857' WHERE imageKey = 'res_solone' AND UPPER(colorHex) = '#FED001'")
+
+                // Dogranie brakujących domyślnych smaków z zestawu 18 grafik .webp
+                defaultFlavors.forEach { def ->
+                    db.execSQL(
+                        """
+                        INSERT INTO flavors (name, colorHex, imageKey, isPinned, isArchived)
+                        SELECT ?, ?, ?, 1, 0
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM flavors WHERE imageKey = ? OR LOWER(name) = LOWER(?)
+                        )
+                        """.trimIndent(),
+                        arrayOf<Any?>(def.name, def.colorHex, def.imageKey, def.imageKey, def.name)
+                    )
+                }
+            }
+        }
 
         fun get(context: Context): ChrupDatabase =
             INSTANCE ?: synchronized(this) {

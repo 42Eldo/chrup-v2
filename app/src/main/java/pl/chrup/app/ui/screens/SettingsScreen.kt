@@ -641,7 +641,7 @@ fun SettingsScreen(
                     item {
                         NeoCard(bgColor = tokens.surfaceMuted, shadowOffset = 2.dp) {
                             Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                Text("CHRUP! v2.1", fontSize = 14.sp, fontWeight = FontWeight.Black, color = tokens.ink)
+                                Text("CHRUP! v2.3", fontSize = 14.sp, fontWeight = FontWeight.Black, color = tokens.ink)
                                 Text(
                                     "Lokalny rejestr chipsów • SQLite (Room) • Zero reklam i chmury • Wbudowane zdjęcia smaków i logotypy marek.",
                                     fontSize = 11.sp,

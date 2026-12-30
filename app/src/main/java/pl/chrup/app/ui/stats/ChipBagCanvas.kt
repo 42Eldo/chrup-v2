@@ -77,7 +77,7 @@ fun ChipBagChart(
 
         // Base bag fill
         val bagPath = buildBagPath()
-        drawPath(bagPath, color = tokens.surfaceCard)
+        drawPath(bagPath, color = tokens.surface)
 
         val total = slices.sumOf { it.value.toDouble() }.toFloat().coerceAtLeast(0.0001f)
         clipPath(bagPath) {
@@ -90,6 +90,12 @@ fun ChipBagChart(
                     color = slice.color,
                     topLeft = Offset(pad, topY),
                     size = Size(bagW, (currentY - topY).coerceAtLeast(0f))
+                )
+                drawLine(
+                    color = tokens.ink,
+                    start = Offset(pad, topY),
+                    end = Offset(pad + bagW, topY),
+                    strokeWidth = 1.6.dp.toPx()
                 )
                 currentY = topY
             }
@@ -154,7 +160,7 @@ fun HybridChipBagCard(
                     val pct = ((slice.value / total) * 100f).roundToInt()
                     Row(
                         modifier = Modifier
-                            .background(tokens.surfaceCard, RoundedCornerShape(8.dp))
+                            .background(tokens.surface, RoundedCornerShape(8.dp))
                             .border(1.5.dp, tokens.ink, RoundedCornerShape(8.dp))
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
